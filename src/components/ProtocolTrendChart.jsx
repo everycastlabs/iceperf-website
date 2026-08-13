@@ -1,25 +1,13 @@
 import PropTypes from 'prop-types';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { fixedDecimals } from '../util/maths';
+import { formatTimestamp } from '../util/dates';
 
 const PROTOCOL_COLOURS = {
   udp: 'rgb(33,67,107)',
   tcp: 'rgb(97,156,220)',
   tls: 'rgb(14,30,47)',
 };
-
-function formatTimestamp(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return date.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
 
 // Combines each protocol's separate {name, value} trend into one series of
 // {name, udp, tcp, tls} points so protocols can be overlaid on shared axes.
