@@ -140,11 +140,15 @@ export function TableCard({ title = '', description = '', field = '', columns = 
               // list row -- the stacked/labeled treatment below is only worth
               // it once there's more than one protocol's value to tell apart.
               if (isSingleValue) {
+                // avgApiResponseTime's data is flat ({value, ...}); single-protocol
+                // tests like avgStunCandidate are still protocol-keyed ({udp: {value, ...}}).
+                const singleValueKey = field === 'avgApiResponseTime' ? 'avgApiResponseTime' : columns[0];
+                const singleValueData = field === 'avgApiResponseTime' ? data : data?.[columns[0]];
                 return (
                   <div key={provider} className='px-4 py-3 flex items-center justify-between gap-3'>
                     {providerLabel}
                     <div className='text-right'>
-                      {renderValue(data, getTextColorClass('avgApiResponseTime', provider))}
+                      {renderValue(singleValueData, getTextColorClass(singleValueKey, provider))}
                     </div>
                   </div>
                 );
