@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { Layout } from '../layout/Layout'
@@ -9,13 +9,45 @@ import { ListGroup } from '../components/ListGroup';
 import { ListGroupItem } from '../components/ListGroupItem';
 import { Typography } from '../components/Typography';
 import { ButtonLink } from '../components/ButtonLink';
+import { TimeRangeToggle } from '../components/TimeRangeToggle';
+import { ProtocolTrendChart } from '../components/ProtocolTrendChart';
+import { Skeleton } from '../components/Skeleton';
 import TrendingUp from '../icons/TrendingUp';
 import TrendingDown from '../icons/TrendingDown';
-import { explanations, getProviderIdFromName, providersList } from '../constants';
+import { explanations, getProviderIdFromName, providersList, TIME_RANGES } from '../constants';
 import { fixedDecimals } from '../util/maths';
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useUserContext } from '../contexts/userContext';
+
+// Filters each protocol's trend points down to the selected window, leaving
+// the server-computed stat value/offsetFromBestPercent untouched so the
+// range toggle only affects trend visualization, never the "best" ranking.
+function windowTrends(avgData, rangeHours) {
+  if (!avgData) {
+    return avgData;
+  }
+
+  const cutoff = Date.now() - rangeHours * 60 * 60 * 1000;
+  const filterTrend = (trend) => trend?.filter((point) => new Date(point.name).getTime() >= cutoff);
+
+  const windowed = {};
+  for (const testName in avgData) {
+    const testData = avgData[testName];
+    if (testData && 'trend' in testData) {
+      windowed[testName] = { ...testData, trend: filterTrend(testData.trend) };
+    } else if (testData && 'value' in testData) {
+      // Flat min/max marker fields (e.g. minApiResponseTime) never carry a trend.
+      windowed[testName] = testData;
+    } else {
+      windowed[testName] = {};
+      for (const protocol in testData) {
+        windowed[testName][protocol] = { ...testData[protocol], trend: filterTrend(testData[protocol]?.trend) };
+      }
+    }
+  }
+  return windowed;
+}
 
 
 function DataCard({ title = '', keyName = '', data = null, test = '', rawData = null, protocol = '' }) {
@@ -125,10 +157,11 @@ DataCard.propTypes = {
 export function Provider({ isOSSProject = false, isPrivate = false }) {
   const { name } = useParams({ strict: false });
   const id = isPrivate ? 'your-network' : getProviderIdFromName(name);
+  const [rangeHours, setRangeHours] = useState(TIME_RANGES[TIME_RANGES.length - 1].hours);
 
   const { user } = useUserContext();
 
-  const { data: queryData, error } = useQuery({
+  const { data: queryData, error, isLoading } = useQuery({
     queryKey: ['provider', id, isPrivate, !!user?.accessToken],
     queryFn: async () => {
       let resp;
@@ -276,10 +309,27 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
     }
   }, [error]);
 
-  const data = queryData?.data;
+  const rawData = queryData?.data;
   const dataSeries = queryData?.dataSeries ?? [];
+  const data = useMemo(() => windowTrends(rawData, rangeHours), [rawData, rangeHours]);
 
-  if (!data) {
+  if (isLoading) {
+    return (
+      <Layout>
+        <div className='grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6'>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className='flex flex-col bg-white border shadow-sm rounded-xl dark:bg-neutral-800 dark:border-neutral-700 p-4 md:p-5'>
+              <Skeleton className='h-3 w-1/3' />
+              <Skeleton className='mt-3 h-6 w-1/2' />
+              <Skeleton className='mt-4 h-24 w-full rounded-lg' />
+            </div>
+          ))}
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!rawData) {
     return (
       <Layout>
         <ListGroup className='max-w-full bg-ipblue-100 px-3 rounded-md'>
@@ -303,10 +353,18 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
       {/* Grid */}
       <ProviderTitleAndBlurb provider={id} />
       <FeaturesTable provider={id} />
+
+      <div className='mt-6 flex items-center justify-between gap-4'>
+        <Typography style='h4' className='my-0'>Trend range</Typography>
+        <TimeRangeToggle value={rangeHours} onChange={setRangeHours} />
+      </div>
+
       {Object.keys(explanations).map((test) => {
         if ((id === 'google' && test !== 'avgStunCandidate') || test === 'throughput') {
           return null;
         }
+        const columns = explanations[test]?.columns ?? [];
+        const isMultiProtocol = test !== 'avgApiResponseTime' && columns.length > 1;
         return (
           <div key={test} className='mt-10'>
             <div>
@@ -322,6 +380,14 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
                 // End Card
               })}
             </div>
+            {isMultiProtocol && (
+              <ProtocolTrendChart
+                title={`${explanations[test]?.title} - protocol comparison`}
+                measure={explanations[test]?.measure}
+                columns={columns}
+                data={data[test]}
+              />
+            )}
           </div>
         )
       })}

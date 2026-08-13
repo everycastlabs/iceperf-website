@@ -575,3 +575,9 @@ export function getProviderIdFromName(n) {
     return found[0];
   }
 }
+
+export const TIME_RANGES = [
+  { label: '24h', hours: 24 },
+  { label: '3 days', hours: 72 },
+  { label: '7 days', hours: 168 },
+];
