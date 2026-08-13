@@ -3,7 +3,6 @@ import react from '@vitejs/plugin-react'
 import { vitePostHog } from "vite-plugin-posthog";
 import tailwindcss from 'tailwindcss'
 import svgr from "vite-plugin-svgr";
-import CloudflarePagesFunctions from 'vite-plugin-cloudflare-functions';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
 
@@ -26,7 +25,6 @@ export default ({ mode }) => {
       }),
       react(),
       svgr(),
-      CloudflarePagesFunctions(),
       vitePostHog({
         apiKey: "phc_mziibLwvn4pTYWYwf9W8QpSvtEOvWVZE2qKkadiLpJS",
         hostUrl: "https://eu.posthog.com",
