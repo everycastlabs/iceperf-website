@@ -87,6 +87,10 @@ export function TableCard({ title = '', description = '', field = '', columns = 
     })
     .filter(Boolean);
 
+  // Tailwind needs the full class name present in source to generate it, so this
+  // can't be a template-interpolated `grid-cols-${n}` -- look it up instead.
+  const gridColsClass = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' }[columns.length] ?? 'grid-cols-3';
+
   const barChartData = Object.keys(providerData).map((providerName) => {
     if (providerName === 'google' && !['avgStunTimeToConnectedState', 'avgStunCandidate'].includes(field)) {
       return null
@@ -157,8 +161,11 @@ export function TableCard({ title = '', description = '', field = '', columns = 
               return (
                 <div key={provider} className='px-4 py-3'>
                   {providerLabel}
-                  <div className='mt-2 flex flex-wrap gap-x-5 gap-y-2'>
-                    {Object.keys(data).map((protocol) => generateMobileValue(protocol, data[protocol], provider))}
+                  {/* Grid over the full column list (not just Object.keys(data)) so every
+                      row has the same columns in the same place -- a missing protocol
+                      shows N/A in its own slot instead of shifting the ones after it. */}
+                  <div className={`mt-2 grid ${gridColsClass} gap-x-2 gap-y-2`}>
+                    {columns.map((protocol) => generateMobileValue(protocol, data[protocol], provider))}
                   </div>
                 </div>
               );
