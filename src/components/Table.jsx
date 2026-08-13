@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { twMerge } from 'tailwind-merge';
 
 export const Table = ({ className = '', header, children }) => (
-  <div className={twMerge('flex flex-col', className)}>
+  <div className={twMerge('flex flex-col min-w-0', className)}>
     <div className='-m-1.5 overflow-x-auto'>
       <div className='p-1.5 min-w-full inline-block align-middle'>
         <div className='overflow-hidden'>

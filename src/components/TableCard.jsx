@@ -79,7 +79,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
   return (
     <div className='max-w-full py-10 lg:py-14 mx-auto'>
       {/* Card */}
-      <div className='flex flex-col'>
+      <div className='flex flex-col min-w-0'>
         <div className='-m-1.5 overflow-x-auto'>
           <div className='p-1.5 min-w-full inline-block align-middle'>
             <div className='bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden dark:bg-neutral-900 dark:border-neutral-700'>
