@@ -221,10 +221,10 @@ export function TableCard({ title = '', description = '', field = '', columns = 
         <ResponsiveContainer width='100%' height='100%'>
           <BarChart
             data={barChartData.filter(i => i !== null)}
-            overflow="visible"
+            margin={{ top: 5, right: 10, left: 0, bottom: 40 }}
           >
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" angle={45} dx={15} dy={20}/>
+            <XAxis dataKey="name" angle={-45} textAnchor='end' interval={0} tick={{ fontSize: 11 }} height={50} />
             <YAxis tickFormatter={(i) => (`${i}${explanations[field].measure}`)}/>
             <Tooltip />
             <Legend verticalAlign="top"/>

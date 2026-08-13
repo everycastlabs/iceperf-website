@@ -152,8 +152,6 @@ function DataCard({ title = '', keyName = '', data = null, test = '', rawData = 
           <div className='mt-4 w-full h-36'>
             <ResponsiveContainer width='100%' height='100%'>
               <LineChart
-                width={500}
-                height={300}
                 data={data.trend}
                 margin={{
                   top: 5,
@@ -161,7 +159,6 @@ function DataCard({ title = '', keyName = '', data = null, test = '', rawData = 
                   left: 5,
                   bottom: 5,
                 }}
-                overflow="visible"
               >
                 <CartesianGrid strokeDasharray='3 3' />
                 <XAxis dataKey='name' type='category' hide={true} />
@@ -351,7 +348,7 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
       <ProviderTitleAndBlurb provider={id} />
       <FeaturesTable provider={id} />
 
-      <div className='mt-6 flex items-center justify-between gap-4'>
+      <div className='mt-6 flex flex-wrap items-center justify-between gap-4'>
         <Typography style='h4' className='my-0'>Trend range</Typography>
         <TimeRangeToggle value={rangeHours} onChange={setRangeHours} />
       </div>
@@ -408,8 +405,6 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
           {!!dataSeries.length && (
             <ResponsiveContainer width='100%' height='100%'>
               <LineChart
-                width={500}
-                height={300}
                 data={dataSeries}
                 margin={{
                   top: 5,
