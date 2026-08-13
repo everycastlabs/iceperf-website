@@ -1,0 +1,26 @@
+{
+  "name": "iceperf-website",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-08-13",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  // Bind a KV Namespace. Use KV as persistent storage for small key-value pairs.
+  // Docs: https://developers.cloudflare.com/workers/wrangler/configuration/#kv-namespaces
+  "kv_namespaces": [
+    {
+      "binding": "iceperf-cache",
+      "id": "aa575584b93c47298f2901efb92d7d72"
+    }
+  ],
+  // These are only consumed by future server-side Worker code (e.g. the planned
+  // Better Auth work) -- the current frontend bakes VITE_* values in at build time,
+  // configured separately via Workers Builds' build variables.
+  "vars": {
+    "VITE_API_BASE_URI": "https://api.iceperf.com",
+    "VITE_WORKOS_CLIENT_ID": "client_01JBYTV1ZF4P1MS0GVX95GGT1Z",
+    "VITE_STRIPE_CUSTOMER_PORTAL_URL": "https://billing.stripe.com/p/login/fZe17H3rsfuZ2Ws7ss"
+  }
+}
