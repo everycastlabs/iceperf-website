@@ -125,23 +125,40 @@ export function TableCard({ title = '', description = '', field = '', columns = 
 
           {/* Mobile: one stacked card per provider instead of table columns, so nothing needs horizontal scroll */}
           <div className='sm:hidden divide-y divide-gray-200 dark:divide-neutral-700'>
-            {providerRows.map(({ provider, lcp, data }) => (
-              <div key={provider} className='px-4 py-3'>
+            {providerRows.map(({ provider, lcp, data }) => {
+              const isSingleValue = field === 'avgApiResponseTime' || columns.length <= 1;
+              const providerLabel = (
                 <div className='flex items-center gap-x-2'>
                   <ProviderLogo provider={lcp} height='20px' />
                   <span className='font-semibold text-sm text-gray-800 dark:text-white'>
                     {getProviderTitleFromId(provider) || provider}
                   </span>
                 </div>
-                <div className={columns.length > 1 ? 'mt-2 grid grid-cols-3 gap-2' : 'mt-2'}>
-                  {field === 'avgApiResponseTime' ? (
-                    generateMobileValue('avgApiResponseTime', data, provider)
-                  ) : (
-                    Object.keys(data).map((protocol) => generateMobileValue(protocol, data[protocol], provider))
-                  )}
+              );
+
+              // A single number next to the provider name reads as a normal
+              // list row -- the stacked/labeled treatment below is only worth
+              // it once there's more than one protocol's value to tell apart.
+              if (isSingleValue) {
+                return (
+                  <div key={provider} className='px-4 py-3 flex items-center justify-between gap-3'>
+                    {providerLabel}
+                    <div className='text-right'>
+                      {renderValue(data, getTextColorClass('avgApiResponseTime', provider))}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div key={provider} className='px-4 py-3'>
+                  {providerLabel}
+                  <div className='mt-2 flex flex-wrap gap-x-5 gap-y-2'>
+                    {Object.keys(data).map((protocol) => generateMobileValue(protocol, data[protocol], provider))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           {/* End Mobile */}
 
