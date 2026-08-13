@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import PropTypes from 'prop-types'
 import { twMerge } from 'tailwind-merge';
@@ -10,22 +11,21 @@ import { Typography } from './Typography';
 
 export const CheckoutForm = ({ className = '' }) => {
   const [selectedPriceId, setSelectedPriceId] = useState();
-  const [products, setProducts] = useState([]);
-  const [prices, setPrices] = useState([]);
 
   const { isLoading, user, signIn, signUp } = useUserContext();
   const location = useLocation();
 
   // get a list of products and prices from Stripe
-  useEffect(() => {
-    const getPrices = async () => {
+  const { data } = useQuery({
+    queryKey: ['active-products'],
+    queryFn: async () => {
       const resp = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/get-active-products`);
-      const respJson = await resp.json();
-      setPrices(respJson.pricesList);
-      setProducts(respJson.productsList);
-    }
-    getPrices();
-  }, []);
+      return resp.json();
+    },
+  });
+
+  const products = data?.productsList ?? [];
+  const prices = data?.pricesList ?? [];
 
   return (
     <div className={twMerge('max-w-[85rem] px-4 sm:px-6 lg:px-8 mx-auto flex flex-col items-center', className)}>
