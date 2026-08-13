@@ -20,31 +20,48 @@ export function TableCard({ title = '', description = '', field = '', columns = 
     return <></>;
   }
 
-  const generateColumns = (key, data, provider) => {
-    let textColorClass = 'text-gray-800 dark:text-white';
+  const getTextColorClass = (key, provider) => {
     if (bestAndWorst && (key == 'avgApiResponseTime' ? bestAndWorst?.best?.name === provider : bestAndWorst[key]?.best?.name === provider)) {
-      textColorClass = 'text-greenGood dark:text-greenGood-dark font-semibold';
-    } else if (bestAndWorst && (key == 'avgApiResponseTime' ? bestAndWorst?.worst?.name === provider : bestAndWorst[key]?.worst?.name === provider)) {
-      textColorClass = 'text-redBad dark:text-redBad-dark font-semibold';
+      return 'text-greenGood dark:text-greenGood-dark font-semibold';
     }
-
-    return (
-      <td key={key} className='size-px whitespace-nowrap px-6 py-3'>
-        <span className={`text-sm ${textColorClass}`}>
-          {data?.value ? `${fixedDecimals(data.value, 1)}` : 'N/A'}
-        </span>
-        {!!data?.offsetFromBestPercent && (
-          <span className={`flex items-center gap-x-1 ${textColorClass}`}>
-            {data.offsetFromBestPercent > 0 ? <TrendingUp /> : <TrendingDown />}
-            <span className='inline-block text-xs'>
-              {data.offsetFromBestPercent > 0 && '+'}
-              {Math.ceil(data.offsetFromBestPercent)}%
-            </span>
-          </span>
-        )}
-      </td>
-    )
+    if (bestAndWorst && (key == 'avgApiResponseTime' ? bestAndWorst?.worst?.name === provider : bestAndWorst[key]?.worst?.name === provider)) {
+      return 'text-redBad dark:text-redBad-dark font-semibold';
+    }
+    return 'text-gray-800 dark:text-white';
   }
+
+  const renderValue = (data, textColorClass) => (
+    <>
+      <span className={`text-sm ${textColorClass}`}>
+        {data?.value ? `${fixedDecimals(data.value, 1)}` : 'N/A'}
+      </span>
+      {!!data?.offsetFromBestPercent && (
+        <span className={`flex items-center gap-x-1 ${textColorClass}`}>
+          {data.offsetFromBestPercent > 0 ? <TrendingUp /> : <TrendingDown />}
+          <span className='inline-block text-xs'>
+            {data.offsetFromBestPercent > 0 && '+'}
+            {Math.ceil(data.offsetFromBestPercent)}%
+          </span>
+        </span>
+      )}
+    </>
+  )
+
+  const generateColumns = (key, data, provider) => (
+    <td key={key} className='size-px whitespace-nowrap px-6 py-3'>
+      {renderValue(data, getTextColorClass(key, provider))}
+    </td>
+  )
+
+  // Compact labeled block used in the mobile card layout, in place of a table cell.
+  const generateMobileValue = (key, data, provider) => (
+    <div key={key} className='flex flex-col'>
+      <span className='text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-500'>
+        {key === 'avgApiResponseTime' ? explanations[field].measure : key.toUpperCase()}
+      </span>
+      {renderValue(data, getTextColorClass(key, provider))}
+    </div>
+  )
 
   const generateColumnHeaders = (i) => {
     return (
@@ -55,6 +72,20 @@ export function TableCard({ title = '', description = '', field = '', columns = 
       </th>
     )
   }
+
+  const providerRows = Object.keys(providerData)
+    .map((provider) => {
+      const lcp = provider.toLowerCase();
+      const data = providerData[lcp];
+      if (!data) {
+        return null;
+      }
+      if (lcp === 'google' && !['avgStunTimeToConnectedState', 'avgStunCandidate'].includes(field)) {
+        return null;
+      }
+      return { provider, lcp, data };
+    })
+    .filter(Boolean);
 
   const barChartData = Object.keys(providerData).map((providerName) => {
     if (providerName === 'google' && !['avgStunTimeToConnectedState', 'avgStunCandidate'].includes(field)) {
@@ -80,25 +111,47 @@ export function TableCard({ title = '', description = '', field = '', columns = 
     <div className='max-w-full py-10 lg:py-14 mx-auto'>
       {/* Card */}
       <div className='flex flex-col min-w-0'>
-        <div className='-m-1.5 overflow-x-auto'>
-          <div className='p-1.5 min-w-full inline-block align-middle'>
-            <div className='bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden dark:bg-neutral-900 dark:border-neutral-700'>
-              {/* Header */}
-              <div className='px-6 py-4 border-b border-gray-200 dark:border-neutral-700'>
-                <h2 className='text-xl font-semibold text-gray-800 dark:text-neutral-200'>
-                  {title}
-                </h2>
-                <p className='text-sm text-gray-600 dark:text-neutral-400'>
-                  {description}
-                </p>
-              </div>
-              {/* End Header */}
+        <div className='bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden dark:bg-neutral-900 dark:border-neutral-700'>
+          {/* Header */}
+          <div className='px-6 py-4 border-b border-gray-200 dark:border-neutral-700'>
+            <h2 className='text-xl font-semibold text-gray-800 dark:text-neutral-200'>
+              {title}
+            </h2>
+            <p className='text-sm text-gray-600 dark:text-neutral-400'>
+              {description}
+            </p>
+          </div>
+          {/* End Header */}
 
-              {/* Table */}
+          {/* Mobile: one stacked card per provider instead of table columns, so nothing needs horizontal scroll */}
+          <div className='sm:hidden divide-y divide-gray-200 dark:divide-neutral-700'>
+            {providerRows.map(({ provider, lcp, data }) => (
+              <div key={provider} className='px-4 py-3'>
+                <div className='flex items-center gap-x-2'>
+                  <ProviderLogo provider={lcp} height='20px' />
+                  <span className='font-semibold text-sm text-gray-800 dark:text-white'>
+                    {getProviderTitleFromId(provider) || provider}
+                  </span>
+                </div>
+                <div className={columns.length > 1 ? 'mt-2 grid grid-cols-3 gap-2' : 'mt-2'}>
+                  {field === 'avgApiResponseTime' ? (
+                    generateMobileValue('avgApiResponseTime', data, provider)
+                  ) : (
+                    Object.keys(data).map((protocol) => generateMobileValue(protocol, data[protocol], provider))
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* End Mobile */}
+
+          {/* Tablet/desktop: full table. Keeps its own scroll wrapper as a fallback for narrow tablets. */}
+          <div className='hidden sm:block -m-1.5 overflow-x-auto'>
+            <div className='p-1.5 min-w-full inline-block align-middle'>
               <table className='min-w-full divide-y divide-gray-200 dark:divide-neutral-700'>
                 <thead className='bg-gray-50 dark:bg-neutral-800'>
                   <tr>
-                    <th scope='col' className='px-6 py-3 text-start whitespace-nowrap max-w-30 hidden sm:table-cell'>
+                    <th scope='col' className='px-6 py-3 text-start whitespace-nowrap max-w-30'>
                       &nbsp;
                     </th>
                     <th scope='col' className='px-6 py-3 text-start whitespace-nowrap min-w-30'>
@@ -120,21 +173,9 @@ export function TableCard({ title = '', description = '', field = '', columns = 
                 </thead>
 
                 <tbody className='divide-y divide-gray-200 dark:divide-neutral-700'>
-                  {Object.keys(providerData).map((provider) => {
-                    const lcp = provider.toLowerCase();
-                    const data = providerData[lcp];
-
-                    if (!data) {
-                      return null
-                    }
-
-                    if (lcp === 'google' && !['avgStunTimeToConnectedState', 'avgStunCandidate'].includes(field)) {
-                      return null
-                    }
-
-                    return (
+                  {providerRows.map(({ provider, lcp, data }) => (
                       <tr key={provider} className='max-h-16'>
-                        <td className='size-px whitespace-nowrap px-6 py-3 hidden sm:table-cell'>
+                        <td className='size-px whitespace-nowrap px-6 py-3'>
                           <div className='flex items-center gap-x-3 max-h-14'>
                             <ProviderLogo provider={lcp} height="66px"/>
                           </div>
@@ -209,8 +250,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
                           />
                         </td> */}
                       </tr>
-                    )
-                  })}
+                  ))}
                 </tbody>
               </table>
               {/* End Table */}
