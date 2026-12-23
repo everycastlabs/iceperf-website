@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PropTypes } from 'prop-types';
 
@@ -11,67 +12,82 @@ import { explanations } from "../constants"
 
 import { useUserContext } from '../contexts/userContext';
 import { apiFetch } from '../util/api';
+import { resultsPath } from '../util/apiPaths';
+import { initialData } from '../util/initialData';
+
+// Rearranges the API's answer into what the tables draw.
+function shapeResults(postsResp, select) {
+  // rearrange data this way:
+  /*
+    {
+      avgTurnLatency: {
+        cloudflare: {
+          udp: 38.1,
+          tcp: 35.7,
+          tls: 36.4,
+        },
+        twilio: { ... },
+      },
+      maxTurnThroughput: {
+        cloudflare: {
+          udp: 54.4,
+          tcp: 35.5,
+          tls: 35.3
+        },
+        twilio: { ... },
+      },
+      ...
+    }
+  */
+  if (!postsResp?.providerData) {
+    return null;
+  }
+
+  const providerResults = {};
+  Object.keys(explanations).forEach((field) => {
+    providerResults[field] = {};
+    if (select === 'all' || select === 'private') {
+      Object.keys(postsResp.privateData).forEach((provider) => {
+        providerResults[field]['your-network'] = postsResp.privateData[provider].data[field];
+      });
+    }
+    if (select === 'all' || select === 'provider') {
+      Object.keys(postsResp.providerData).forEach((provider) => {
+        providerResults[field][provider] = postsResp.providerData[provider].data[field];
+      });
+    }
+    if (select === 'all' || select === 'ossProject') {
+      Object.keys(postsResp.ossData).forEach((provider) => {
+        providerResults[field][provider] = postsResp.ossData[provider].data[field];
+      });
+    }
+  });
+
+  return {
+    providerData: providerResults,
+    privateData: postsResp.privateData,
+    bestAndWorst: postsResp.bestAndWorst,
+  };
+}
 
 export function Results({ select = 'all' }) {
   const { user, getAccessToken } = useUserContext();
 
+  const seed = useMemo(() => {
+    const found = !user?.accessToken && initialData(resultsPath(select));
+    return found ? { initialData: shapeResults(found.data, select), initialDataUpdatedAt: found.fetchedAt } : {};
+  }, [select, user?.accessToken]);
+
   const { data } = useQuery({
     queryKey: ['results', select, !!user?.accessToken],
     queryFn: async () => {
-      const resp = await apiFetch(`/api/results/${select}`, getAccessToken);
-      const postsResp = await resp.json();
-      // rearrange data this way:
-      /*
-        {
-          avgTurnLatency: {
-            cloudflare: {
-              udp: 38.1,
-              tcp: 35.7,
-              tls: 36.4,
-            },
-            twilio: { ... },
-          },
-          maxTurnThroughput: {
-            cloudflare: {
-              udp: 54.4,
-              tcp: 35.5,
-              tls: 35.3
-            },
-            twilio: { ... },
-          },
-          ...
-        }
-      */
-      if (!postsResp?.providerData) {
-        return null;
-      }
-
-      const providerResults = {};
-      Object.keys(explanations).forEach((field) => {
-        providerResults[field] = {};
-        if (select === 'all' || select === 'private') {
-          Object.keys(postsResp.privateData).forEach((provider) => {
-            providerResults[field]['your-network'] = postsResp.privateData[provider].data[field];
-          });
-        }
-        if (select === 'all' || select === 'provider') {
-          Object.keys(postsResp.providerData).forEach((provider) => {
-            providerResults[field][provider] = postsResp.providerData[provider].data[field];
-          });
-        }
-        if (select === 'all' || select === 'ossProject') {
-          Object.keys(postsResp.ossData).forEach((provider) => {
-            providerResults[field][provider] = postsResp.ossData[provider].data[field];
-          });
-        }
-      });
-
-      return {
-        providerData: providerResults,
-        privateData: postsResp.privateData,
-        bestAndWorst: postsResp.bestAndWorst,
-      };
+      const resp = await apiFetch(resultsPath(select), getAccessToken);
+      return shapeResults(await resp.json(), select);
     },
+    ...seed,
+    // The API recalculates every 5 minutes, so what came with the page is current.
+    staleTime: 60_000,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === select ? previous : undefined),
   });
 
   if (!data?.providerData) {

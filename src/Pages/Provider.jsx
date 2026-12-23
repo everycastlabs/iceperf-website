@@ -21,6 +21,8 @@ import { formatTimestamp } from '../util/dates';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useUserContext } from '../contexts/userContext';
 import { apiFetch } from '../util/api';
+import { providerPath, runPath } from '../util/apiPaths';
+import { initialData } from '../util/initialData';
 
 // Stable reference so the throughput useMemos below don't see a "changed"
 // dependency on every render while queryData is still loading.
@@ -95,18 +97,65 @@ function windowTrends(avgData, rangeHours) {
 }
 
 
+// Rearranges the API's answer into what the page draws.
+function shapeProvider(postsResp, { id, isOSSProject, isPrivate }) {
+  if (!postsResp?.day7data) {
+    return null;
+  }
+
+  let avgData = postsResp?.providerData?.[id]?.data;
+  if (isOSSProject) {
+    avgData = postsResp?.ossData?.[id]?.data;
+  } else if (isPrivate) {
+    avgData = postsResp?.privateData?.data;
+  }
+
+  for (const testName in avgData) {
+    if (testName === 'throughput' || testName === 'instantThroughput') continue;
+
+    if (testName === 'avgApiResponseTime') {
+      if (postsResp.day7data[testName]) {
+        avgData[testName].trend = [];
+        postsResp.day7data[testName].x?.forEach((date, i) => {
+          avgData[testName].trend.push({
+            name: date,
+            value: postsResp.day7data[testName].y?.[i],
+          });
+        });
+      }
+    }
+
+    for (const protocol in avgData[testName]) {
+      if (postsResp.day7data?.[testName]?.[protocol]) {
+        avgData[testName][protocol].trend = [];
+        postsResp.day7data[testName][protocol].x?.forEach((date, i) => {
+          avgData[testName][protocol].trend.push({
+            name: date,
+            value: postsResp.day7data[testName][protocol].y?.[i],
+          });
+        });
+      }
+    }
+  }
+  return {
+    data: avgData,
+    throughput: postsResp.day7data.throughput ?? [],
+    instantThroughput: postsResp.day7data.instantThroughput ?? [],
+  };
+}
+
 function DataCard({ title = '', keyName = '', data = null, test = '', rawData = null, protocol = '' }) {
 
-  let minVal = '';
-  let maxVal = '';
-
-  if (explanations[test].min) {
-    minVal = protocol != '' ? rawData[explanations[test]?.min?.field][protocol].value : ("value" in rawData[explanations[test]?.min?.field] ? rawData[explanations[test]?.min?.field].value : rawData[explanations[test]?.min?.field]);
-  }
-
-  if (explanations[test].max) {
-    maxVal = protocol != '' ? rawData[explanations[test]?.max?.field][protocol].value : ("value" in rawData[explanations[test]?.max?.field] ? rawData[explanations[test]?.max?.field].value : rawData[explanations[test]?.max?.field]);
-  }
+  // One number for a test without protocols, or one per protocol.
+  const extreme = (end) => {
+    const values = rawData[explanations[test][end]?.field];
+    return (protocol ? values?.[protocol] : values)?.value;
+  };
+  const min = extreme('min');
+  const max = extreme('max');
+  const range = min != null && max != null
+    ? `min ${Math.round(min)} · max ${Math.round(max)} ${explanations[test].measure}`
+    : '';
 
   // console.log(test, data.trend);
 
@@ -114,8 +163,8 @@ function DataCard({ title = '', keyName = '', data = null, test = '', rawData = 
     <div key={keyName} className='flex flex-col bg-white border shadow-sm rounded-xl dark:bg-neutral-800 dark:border-neutral-700'>
       <div className='p-4 md:p-5'>
         <div className='flex items-center gap-x-2'>
-          <p className='text-xs uppercase tracking-wide text-gray-500 dark:text-neutral-500'>
-            {title.toUpperCase()} {minVal != '' ? `min:${minVal} | max:${maxVal}` : ''}
+          <p className='text-xs tracking-wide text-gray-500 dark:text-neutral-500'>
+            <span className='uppercase'>{title}</span> {range}
           </p>
           {/* <div className='hs-tooltip'>
             <div className='hs-tooltip-toggle'>
@@ -200,75 +249,44 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
   const { name } = useParams({ strict: false });
   const id = isPrivate ? 'your-network' : getProviderIdFromName(name);
   const [rangeHours, setRangeHours] = useState(TIME_RANGES[TIME_RANGES.length - 1].hours);
-  const [selectedThroughputIndex, setSelectedThroughputIndex] = useState(null);
+  const [selectedRun, setSelectedRun] = useState(null);
 
   const { user, getAccessToken } = useUserContext();
 
   // A manually picked throughput run belongs to whichever provider was showing
   // when it was picked -- reset it when navigating to a different provider page.
   useEffect(() => {
-    setSelectedThroughputIndex(null);
+    setSelectedRun(null);
   }, [id]);
+
+  const seed = useMemo(() => {
+    const found = !isPrivate && !user?.accessToken && initialData(providerPath(id));
+    return found
+      ? { initialData: shapeProvider(found.data, { id, isOSSProject, isPrivate }), initialDataUpdatedAt: found.fetchedAt }
+      : {};
+  }, [id, isOSSProject, isPrivate, user?.accessToken]);
 
   const { data: queryData, error, isLoading } = useQuery({
     queryKey: ['provider', id, isPrivate, !!user?.accessToken],
     queryFn: async () => {
       let resp;
       if (isPrivate) {
-        resp = await apiFetch('/api/provider/private', getAccessToken);
+        resp = await apiFetch(providerPath('private'), getAccessToken);
       } else {
-        resp = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/provider/${id}`);
+        resp = await fetch(`${import.meta.env.VITE_API_BASE_URI}${providerPath(id)}`);
       }
       if (!resp?.ok) {
         throw new Error('Not ok response');
       }
 
-      const postsResp = await resp.json();
-
-      if (!postsResp?.day7data) {
-        return null;
-      }
-
-      let avgData = postsResp?.providerData?.[id]?.data;
-      if (isOSSProject) {
-        avgData = postsResp?.ossData?.[id]?.data;
-      } else if (isPrivate) {
-        avgData = postsResp?.privateData?.data;
-      }
-
-      for (const testName in avgData) {
-        if (testName === 'throughput' || testName === 'instantThroughput') continue;
-
-        if (testName === 'avgApiResponseTime') {
-          if (postsResp.day7data[testName]) {
-            avgData[testName].trend = [];
-            postsResp.day7data[testName].x?.forEach((date, i) => {
-              avgData[testName].trend.push({
-                name: date,
-                value: postsResp.day7data[testName].y?.[i],
-              });
-            });
-          }
-        }
-
-        for (const protocol in avgData[testName]) {
-          if (postsResp.day7data?.[testName]?.[protocol]) {
-            avgData[testName][protocol].trend = [];
-            postsResp.day7data[testName][protocol].x?.forEach((date, i) => {
-              avgData[testName][protocol].trend.push({
-                name: date,
-                value: postsResp.day7data[testName][protocol].y?.[i],
-              });
-            });
-          }
-        }
-      }
-      return {
-        data: avgData,
-        throughput: postsResp.day7data.throughput ?? [],
-        instantThroughput: postsResp.day7data.instantThroughput ?? [],
-      };
+      return shapeProvider(await resp.json(), { id, isOSSProject, isPrivate });
     },
+    // Signed out results arrive with the page, and stay up while a signed in
+    // user's are fetched.
+    ...seed,
+    // The API recalculates every 5 minutes, so what came with the page is current.
+    staleTime: 60_000,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === id ? previous : undefined),
   });
 
   useEffect(() => {
@@ -284,27 +302,48 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
 
   const throughputOptions = useMemo(() => (
     throughputList
-      .map((item, index) => ({ item, index }))
-      .filter(({ item }) => item?.xAxis?.length)
-      .map(({ item, index }) => {
-        const protocols = ['udp', 'tcp', 'tls'].filter((protocol) => item[protocol]?.length);
+      .map((item) => {
+        const protocols = item.protocols ?? ['udp', 'tcp', 'tls'].filter((protocol) => item[protocol]?.length);
         return {
-          index,
-          label: `${formatTimestamp(item.date)} (${protocols.length ? protocols.map((p) => p.toUpperCase()).join(', ') : 'no data'})`,
+          date: item.date,
+          label: `${formatTimestamp(item.date)} (${protocols.map((p) => p.toUpperCase()).join(', ')})`,
         };
       })
       .reverse()
   ), [throughputList]);
 
-  const defaultThroughputIndex = useMemo(
+  // The list arrives with the series of one run, the one to open on.
+  const defaultIndex = useMemo(
     () => findDefaultThroughputIndex(throughputList, instantThroughputList, providersList[id]),
     [throughputList, instantThroughputList, id],
   );
-  const effectiveThroughputIndex = selectedThroughputIndex ?? defaultThroughputIndex;
+  const effectiveRun = selectedRun ?? throughputList[defaultIndex]?.date;
+  const listedIndex = throughputList.findIndex((item) => item.date === effectiveRun);
+  const isListed = !!throughputList[listedIndex]?.xAxis;
+
+  const { data: fetchedRun } = useQuery({
+    queryKey: ['run', id, effectiveRun],
+    queryFn: async () => {
+      const path = runPath(isPrivate ? 'private' : id, effectiveRun);
+      const resp = isPrivate
+        ? await apiFetch(path, getAccessToken)
+        : await fetch(`${import.meta.env.VITE_API_BASE_URI}${path}`);
+      if (!resp.ok) {
+        throw new Error('Not ok response');
+      }
+      return resp.json();
+    },
+    enabled: !!effectiveRun && !isListed,
+    staleTime: Infinity,
+    // Keep the last chart up while the next one loads.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === id ? previous : undefined),
+  });
 
   const dataSeries = useMemo(
-    () => buildThroughputSeries(throughputList[effectiveThroughputIndex], instantThroughputList[effectiveThroughputIndex]),
-    [throughputList, instantThroughputList, effectiveThroughputIndex],
+    () => (isListed
+      ? buildThroughputSeries(throughputList[listedIndex], instantThroughputList[listedIndex])
+      : buildThroughputSeries(fetchedRun?.throughput, fetchedRun?.instantThroughput)),
+    [isListed, listedIndex, throughputList, instantThroughputList, fetchedRun],
   );
 
   if (isLoading) {
@@ -392,11 +431,11 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
           {throughputOptions.length > 1 && (
             <select
               className='rounded-lg border-gray-200 text-sm focus:border-ipblue-900 focus:ring-ipblue-900 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400'
-              value={effectiveThroughputIndex}
-              onChange={(ev) => setSelectedThroughputIndex(Number(ev.target.value))}
+              value={effectiveRun}
+              onChange={(ev) => setSelectedRun(ev.target.value)}
             >
-              {throughputOptions.map(({ index, label }) => (
-                <option key={index} value={index}>{label}</option>
+              {throughputOptions.map(({ date, label }) => (
+                <option key={date} value={date}>{label}</option>
               ))}
             </select>
           )}

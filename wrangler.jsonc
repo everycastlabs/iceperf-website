@@ -11,6 +11,8 @@
     "run_worker_first": ["/*", "!/assets/*"],
     "not_found_handling": "single-page-application"
   },
+  // The API Worker, for results sent along with a page.
+  "services": [{ "binding": "API", "service": "iceperf-fetch-data" }],
   // Bind a KV Namespace. Use KV as persistent storage for small key-value pairs.
   // Docs: https://developers.cloudflare.com/workers/wrangler/configuration/#kv-namespaces
   "kv_namespaces": [
