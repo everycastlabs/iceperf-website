@@ -67,7 +67,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
     return (
       <th key={i} scope='col' className='px-6 py-3 text-start whitespace-nowrap'>
         <span className='text-xs font-semibold uppercase tracking-wide text-gray-800 dark:text-neutral-200'>
-          {i} ({explanations[field].measure})
+          {i} <span className='normal-case'>({explanations[field].measure})</span>
         </span>
       </th>
     )
@@ -293,7 +293,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
           >
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="name" angle={-45} textAnchor='end' interval={0} tick={{ fontSize: 11 }} height={50} />
-            <YAxis tickFormatter={(i) => (`${i}${explanations[field].measure}`)}/>
+            <YAxis width={80} tickFormatter={(i) => (`${i}${explanations[field].measure}`)}/>
             <Tooltip />
             <Legend verticalAlign="top"/>
             {columns.includes('udp') && columns.map((i, index) => (
