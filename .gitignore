@@ -28,3 +28,4 @@ dist-ssr
 
 # TanStack Router generated route tree
 src/routeTree.gen.ts
+!.env.production

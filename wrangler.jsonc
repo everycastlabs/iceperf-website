@@ -2,6 +2,8 @@
   "name": "iceperf-website",
   "main": "worker/index.js",
   "compatibility_date": "2026-08-13",
+  "routes": [{ "pattern": "iceperf.com", "custom_domain": true }],
+  "workers_dev": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -15,9 +17,8 @@
       "id": "aa575584b93c47298f2901efb92d7d72"
     }
   ],
-  // These are only consumed by future server-side Worker code (e.g. the planned
-  // Better Auth work) -- the current frontend bakes VITE_* values in at build time,
-  // configured separately via Workers Builds' build variables.
+  // For future server-side Worker code. The frontend bakes its VITE_* values in at
+  // build time, from .env.production.
   "vars": {
     "VITE_API_BASE_URI": "https://api.iceperf.com",
     "VITE_WORKOS_CLIENT_ID": "client_01JBYTV1ZF4P1MS0GVX95GGT1Z",
