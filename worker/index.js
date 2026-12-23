@@ -1,4 +1,4 @@
-/* global HTMLRewriter, caches */
+/* global HTMLRewriter */
 import { publicDataFor } from '../src/util/apiPaths';
 
 // How long a page may wait for results before going out without them.
