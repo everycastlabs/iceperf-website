@@ -10,15 +10,15 @@ import { Layout } from '../layout/Layout';
 import { explanations } from "../constants"
 
 import { useUserContext } from '../contexts/userContext';
+import { apiFetch } from '../util/api';
 
 export function Results({ select = 'all' }) {
-  const { user } = useUserContext();
+  const { user, getAccessToken } = useUserContext();
 
   const { data } = useQuery({
     queryKey: ['results', select, !!user?.accessToken],
     queryFn: async () => {
-      const opts = user?.accessToken ? { headers: { Authorization: `Bearer ${user.accessToken}` } } : undefined;
-      const resp = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/results/${select}`, opts);
+      const resp = await apiFetch(`/api/results/${select}`, getAccessToken);
       const postsResp = await resp.json();
       // rearrange data this way:
       /*

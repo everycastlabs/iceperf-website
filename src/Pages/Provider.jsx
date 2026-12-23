@@ -20,6 +20,7 @@ import { formatTimestamp } from '../util/dates';
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useUserContext } from '../contexts/userContext';
+import { apiFetch } from '../util/api';
 
 // Stable reference so the throughput useMemos below don't see a "changed"
 // dependency on every render while queryData is still loading.
@@ -201,7 +202,7 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
   const [rangeHours, setRangeHours] = useState(TIME_RANGES[TIME_RANGES.length - 1].hours);
   const [selectedThroughputIndex, setSelectedThroughputIndex] = useState(null);
 
-  const { user } = useUserContext();
+  const { user, getAccessToken } = useUserContext();
 
   // A manually picked throughput run belongs to whichever provider was showing
   // when it was picked -- reset it when navigating to a different provider page.
@@ -214,8 +215,7 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
     queryFn: async () => {
       let resp;
       if (isPrivate) {
-        const opts = user?.accessToken ? { headers: { Authorization: `Bearer ${user.accessToken}` } } : undefined;
-        resp = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/provider/private`, opts);
+        resp = await apiFetch('/api/provider/private', getAccessToken);
       } else {
         resp = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/provider/${id}`);
       }

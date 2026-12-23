@@ -5,6 +5,7 @@ import PropTypes from 'prop-types';
 import { decodeJwt } from 'jose';
 
 import entitlements from '../util/entitlements';
+import { apiFetch } from '../util/api';
 
 const UserContext = createContext(true);
 
@@ -50,7 +51,7 @@ export const UserContextProvider = ({ children }) => {
   const { data: activeSubscription, error: subscriptionError } = useQuery({
     queryKey: ['active-subscription', stripeCustomerId],
     queryFn: async () => {
-      const req = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/get-active-subscription/${stripeCustomerId}`);
+      const req = await apiFetch(`/api/get-active-subscription/${stripeCustomerId}`, getAccessToken);
       const activeSubJson = await req.json();
       return activeSubJson?.subscription;
     },
@@ -86,6 +87,7 @@ export const UserContextProvider = ({ children }) => {
         signIn,
         signUp,
         signOut,
+        getAccessToken,
         user: updatedUser,
       }}
     >
