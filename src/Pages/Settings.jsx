@@ -17,6 +17,7 @@ import PlusIcon from '../icons/Plus';
 import RubbishBinIcon from '../icons/RubbishBin';
 
 import { useUserContext } from '../contexts/userContext';
+import { apiFetch } from '../util/api';
 
 const defaultCredentialsInput = {
   scheme: 'stun',
@@ -31,14 +32,14 @@ export function Settings() {
   const [showCredentialsInput, setShowCredentialsInput] = useState(false);
   const [iceCredentialsInput, setIceCredentialsInput] = useState({ ...defaultCredentialsInput });
 
-  const { isLoading, signOut, user } = useUserContext();
+  const { isLoading, signOut, user, getAccessToken } = useUserContext();
   const customerPortalLink = import.meta.env.VITE_STRIPE_CUSTOMER_PORTAL_URL;
   const queryClient = useQueryClient();
 
   const { data: iceCredentialsList = [] } = useQuery({
     queryKey: ['turn-credentials', user?.id],
     queryFn: async () => {
-      const resp = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/get-turn-credentials/${user.id}`);
+      const resp = await apiFetch(`/api/get-turn-credentials/${user.id}`, getAccessToken);
       const { credentials } = await resp.json();
 
       if (!credentials.success) {
@@ -73,8 +74,9 @@ export function Settings() {
   const saveMutation = useMutation({
     mutationFn: async (urls) => {
       const { username, password, requestUrl, apiKey } = iceCredentialsInput;
-      const resp = await fetch(
-        `${import.meta.env.VITE_API_BASE_URI}/api/add-turn-credentials/${user.id}`,
+      const resp = await apiFetch(
+        `/api/add-turn-credentials/${user.id}`,
+        getAccessToken,
         {
           method: 'post',
           body: JSON.stringify({
@@ -99,7 +101,7 @@ export function Settings() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
-      const resp = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/delete-turn-credentials/${user.id}/${id}`);
+      const resp = await apiFetch(`/api/delete-turn-credentials/${user.id}/${id}`, getAccessToken);
       const result = await resp.json();
       if (!result.success) {
         throw new Error(result.err);
