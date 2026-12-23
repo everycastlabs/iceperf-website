@@ -388,7 +388,7 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
 
       <div className='mt-20 w-full'>
         <div className='flex flex-wrap items-center justify-between gap-4'>
-          <h3 className='text-2xl dark:text-white'>TURN Throughput</h3>
+          <h3 className='text-2xl dark:text-white'>Throughput during a single test</h3>
           {throughputOptions.length > 1 && (
             <select
               className='rounded-lg border-gray-200 text-sm focus:border-ipblue-900 focus:ring-ipblue-900 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400'

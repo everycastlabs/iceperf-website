@@ -57,7 +57,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
   const generateMobileValue = (key, data, provider) => (
     <div key={key} className='flex flex-col'>
       <span className='text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-500'>
-        {key === 'avgApiResponseTime' ? explanations[field].measure : key.toUpperCase()}
+        {key === 'avgApiResponseTime' ? <span className='normal-case'>{explanations[field].measure}</span> : key.toUpperCase()}
       </span>
       {renderValue(data, getTextColorClass(key, provider))}
     </div>
