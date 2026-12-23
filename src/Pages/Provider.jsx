@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { Layout } from '../layout/Layout'
@@ -9,13 +9,89 @@ import { ListGroup } from '../components/ListGroup';
 import { ListGroupItem } from '../components/ListGroupItem';
 import { Typography } from '../components/Typography';
 import { ButtonLink } from '../components/ButtonLink';
+import { TimeRangeToggle } from '../components/TimeRangeToggle';
+import { ProtocolTrendChart } from '../components/ProtocolTrendChart';
+import { Skeleton } from '../components/Skeleton';
 import TrendingUp from '../icons/TrendingUp';
 import TrendingDown from '../icons/TrendingDown';
-import { explanations, getProviderIdFromName, providersList } from '../constants';
+import { explanations, getProviderIdFromName, providersList, TIME_RANGES } from '../constants';
 import { fixedDecimals } from '../util/maths';
+import { formatTimestamp } from '../util/dates';
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useUserContext } from '../contexts/userContext';
+
+// Stable reference so the throughput useMemos below don't see a "changed"
+// dependency on every render while queryData is still loading.
+const EMPTY_ARRAY = [];
+
+// Turns one throughput test-run entry (elapsed-ms xAxis + per-protocol arrays)
+// into recharts-ready points. Each entry is one hourly test run, not a date range.
+function buildThroughputSeries(item, instantItem) {
+  if (!item?.xAxis?.length) {
+    return [];
+  }
+
+  const { udp, tcp, tls, xAxis } = item;
+  const { udp: instantUdp, tcp: instantTcp, tls: instantTls } = instantItem ?? {};
+
+  return xAxis.map((k, i) => {
+    const d = { name: k };
+    if (udp?.length) d.udp = udp[i];
+    if (tcp?.length) d.tcp = tcp[i];
+    if (tls?.length) d.tls = tls[i];
+    if (instantUdp?.length) d.instantUdp = instantUdp[i];
+    if (instantTcp?.length) d.instantTcp = instantTcp[i];
+    if (instantTls?.length) d.instantTls = instantTls[i];
+    return d;
+  });
+}
+
+function hasCompleteThroughputData(item, instantItem, providerConstants) {
+  const needed = providerConstants?.throughputFields ?? [];
+  const hasProtocol = (protocol, source) => !needed.includes(protocol) || !!source?.[protocol]?.length;
+  return ['udp', 'tcp', 'tls'].every((protocol) => hasProtocol(protocol, item) && hasProtocol(protocol, instantItem));
+}
+
+// Picks the most recent run with data for every protocol this provider tests
+// -- the same "latest complete run" default the throughput chart always used.
+function findDefaultThroughputIndex(throughputList, instantList, providerConstants) {
+  for (let i = (throughputList?.length ?? 0) - 1; i >= 0; i--) {
+    if (throughputList[i]?.xAxis?.length && hasCompleteThroughputData(throughputList[i], instantList?.[i], providerConstants)) {
+      return i;
+    }
+  }
+  return throughputList?.length ? throughputList.length - 1 : -1;
+}
+
+// Filters each protocol's trend points down to the selected window, leaving
+// the server-computed stat value/offsetFromBestPercent untouched so the
+// range toggle only affects trend visualization, never the "best" ranking.
+function windowTrends(avgData, rangeHours) {
+  if (!avgData) {
+    return avgData;
+  }
+
+  const cutoff = Date.now() - rangeHours * 60 * 60 * 1000;
+  const filterTrend = (trend) => trend?.filter((point) => new Date(point.name).getTime() >= cutoff);
+
+  const windowed = {};
+  for (const testName in avgData) {
+    const testData = avgData[testName];
+    if (testData && 'trend' in testData) {
+      windowed[testName] = { ...testData, trend: filterTrend(testData.trend) };
+    } else if (testData && 'value' in testData) {
+      // Flat min/max marker fields (e.g. minApiResponseTime) never carry a trend.
+      windowed[testName] = testData;
+    } else {
+      windowed[testName] = {};
+      for (const protocol in testData) {
+        windowed[testName][protocol] = { ...testData[protocol], trend: filterTrend(testData[protocol]?.trend) };
+      }
+    }
+  }
+  return windowed;
+}
 
 
 function DataCard({ title = '', keyName = '', data = null, test = '', rawData = null, protocol = '' }) {
@@ -76,8 +152,6 @@ function DataCard({ title = '', keyName = '', data = null, test = '', rawData = 
           <div className='mt-4 w-full h-36'>
             <ResponsiveContainer width='100%' height='100%'>
               <LineChart
-                width={500}
-                height={300}
                 data={data.trend}
                 margin={{
                   top: 5,
@@ -85,7 +159,6 @@ function DataCard({ title = '', keyName = '', data = null, test = '', rawData = 
                   left: 5,
                   bottom: 5,
                 }}
-                overflow="visible"
               >
                 <CartesianGrid strokeDasharray='3 3' />
                 <XAxis dataKey='name' type='category' hide={true} />
@@ -125,10 +198,18 @@ DataCard.propTypes = {
 export function Provider({ isOSSProject = false, isPrivate = false }) {
   const { name } = useParams({ strict: false });
   const id = isPrivate ? 'your-network' : getProviderIdFromName(name);
+  const [rangeHours, setRangeHours] = useState(TIME_RANGES[TIME_RANGES.length - 1].hours);
+  const [selectedThroughputIndex, setSelectedThroughputIndex] = useState(null);
 
   const { user } = useUserContext();
 
-  const { data: queryData, error } = useQuery({
+  // A manually picked throughput run belongs to whichever provider was showing
+  // when it was picked -- reset it when navigating to a different provider page.
+  useEffect(() => {
+    setSelectedThroughputIndex(null);
+  }, [id]);
+
+  const { data: queryData, error, isLoading } = useQuery({
     queryKey: ['provider', id, isPrivate, !!user?.accessToken],
     queryFn: async () => {
       let resp;
@@ -153,90 +234,6 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
         avgData = postsResp?.ossData?.[id]?.data;
       } else if (isPrivate) {
         avgData = postsResp?.privateData?.data;
-      }
-
-      const series = [];
-
-      if (postsResp.day7data.throughput?.length) {
-        let num = postsResp.day7data.throughput.length - 1;
-        let providerConstants = providersList[id];
-        let udp, tcp, tls, xAxis;
-        let instantUdp, instantTcp, instantTls;
-        // Loop backwards until you find an item with data
-        while (num >= 0) {
-            const currentItem = postsResp.day7data.throughput[num];
-            const currentInstantItem = postsResp.day7data?.instantThroughput[num];
-
-            const needsUdp = providerConstants.throughputFields?.includes('udp')
-            const needsTcp = providerConstants.throughputFields?.includes('tcp')
-            const needsTls = providerConstants.throughputFields?.includes('tls')
-
-            let fulfilsNeed = true;
-
-            if (needsUdp && !(currentItem.udp && currentItem?.udp?.length != 0)) {
-              fulfilsNeed = false
-            }
-
-            if (needsTcp && !(currentItem.tcp && currentItem?.tcp?.length != 0)) {
-              fulfilsNeed = false
-            }
-
-            if (needsTls && !(currentItem.tls && currentItem?.tls?.length != 0)) {
-              fulfilsNeed = false
-            }
-
-            if (!(needsUdp && currentInstantItem?.udp && currentInstantItem?.udp?.length != 0)) {
-              fulfilsNeed = false
-            }
-
-            if (!(needsTcp && currentInstantItem?.tcp && currentInstantItem?.tcp?.length != 0)) {
-              fulfilsNeed = false
-            }
-
-            if (!(needsTls && currentInstantItem?.tls && currentInstantItem?.tls?.length != 0)) {
-              fulfilsNeed = false
-            }
-
-            // Check if the current item has data (you can adjust this check as needed)
-            if (fulfilsNeed && currentItem?.xAxis?.length) {
-                ({ udp, tcp, tls, xAxis } = currentItem);
-                if (postsResp.day7data?.instantThroughput) {
-                  ({ udp: instantUdp, tcp: instantTcp, tls: instantTls, xAxis } = currentInstantItem);
-                }
-                break;
-            }
-
-            num--;
-        }
-
-        if (udp?.length || tcp?.length || tls?.length) {
-          xAxis.forEach((k,i) => {
-            let d = {
-              name: k
-            }
-            if (udp?.length) {
-              d.udp = udp[i]
-            }
-            if (tcp?.length) {
-              d.tcp = tcp[i]
-            }
-            if (tls?.length) {
-              d.tls = tls[i]
-            }
-
-            if (instantUdp?.length) {
-              d.instantUdp = instantUdp[i]
-            }
-            if (instantTcp?.length) {
-              d.instantTcp = instantTcp[i]
-            }
-            if (instantTls?.length) {
-              d.instantTls = instantTls[i]
-            }
-
-            series.push(d)
-          })
-        }
       }
 
       for (const testName in avgData) {
@@ -266,7 +263,11 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
           }
         }
       }
-      return { data: avgData, dataSeries: series };
+      return {
+        data: avgData,
+        throughput: postsResp.day7data.throughput ?? [],
+        instantThroughput: postsResp.day7data.instantThroughput ?? [],
+      };
     },
   });
 
@@ -276,10 +277,53 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
     }
   }, [error]);
 
-  const data = queryData?.data;
-  const dataSeries = queryData?.dataSeries ?? [];
+  const rawData = queryData?.data;
+  const throughputList = queryData?.throughput ?? EMPTY_ARRAY;
+  const instantThroughputList = queryData?.instantThroughput ?? EMPTY_ARRAY;
+  const data = useMemo(() => windowTrends(rawData, rangeHours), [rawData, rangeHours]);
 
-  if (!data) {
+  const throughputOptions = useMemo(() => (
+    throughputList
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => item?.xAxis?.length)
+      .map(({ item, index }) => {
+        const protocols = ['udp', 'tcp', 'tls'].filter((protocol) => item[protocol]?.length);
+        return {
+          index,
+          label: `${formatTimestamp(item.date)} (${protocols.length ? protocols.map((p) => p.toUpperCase()).join(', ') : 'no data'})`,
+        };
+      })
+      .reverse()
+  ), [throughputList]);
+
+  const defaultThroughputIndex = useMemo(
+    () => findDefaultThroughputIndex(throughputList, instantThroughputList, providersList[id]),
+    [throughputList, instantThroughputList, id],
+  );
+  const effectiveThroughputIndex = selectedThroughputIndex ?? defaultThroughputIndex;
+
+  const dataSeries = useMemo(
+    () => buildThroughputSeries(throughputList[effectiveThroughputIndex], instantThroughputList[effectiveThroughputIndex]),
+    [throughputList, instantThroughputList, effectiveThroughputIndex],
+  );
+
+  if (isLoading) {
+    return (
+      <Layout>
+        <div className='grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6'>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className='flex flex-col bg-white border shadow-sm rounded-xl dark:bg-neutral-800 dark:border-neutral-700 p-4 md:p-5'>
+              <Skeleton className='h-3 w-1/3' />
+              <Skeleton className='mt-3 h-6 w-1/2' />
+              <Skeleton className='mt-4 h-24 w-full rounded-lg' />
+            </div>
+          ))}
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!rawData) {
     return (
       <Layout>
         <ListGroup className='max-w-full bg-ipblue-100 px-3 rounded-md'>
@@ -303,10 +347,18 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
       {/* Grid */}
       <ProviderTitleAndBlurb provider={id} />
       <FeaturesTable provider={id} />
+
+      <div className='mt-6 flex flex-wrap items-center justify-between gap-4'>
+        <Typography style='h4' className='my-0'>Trend range</Typography>
+        <TimeRangeToggle value={rangeHours} onChange={setRangeHours} />
+      </div>
+
       {Object.keys(explanations).map((test) => {
         if ((id === 'google' && test !== 'avgStunCandidate') || test === 'throughput') {
           return null;
         }
+        const columns = explanations[test]?.columns ?? [];
+        const isMultiProtocol = test !== 'avgApiResponseTime' && columns.length > 1;
         return (
           <div key={test} className='mt-10'>
             <div>
@@ -322,41 +374,62 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
                 // End Card
               })}
             </div>
+            {isMultiProtocol && (
+              <ProtocolTrendChart
+                title={`${explanations[test]?.title} - protocol comparison`}
+                measure={explanations[test]?.measure}
+                columns={columns}
+                data={data[test]}
+              />
+            )}
           </div>
         )
       })}
 
-      <div className='mt-20 w-full h-96'>
-        {!!dataSeries.length && (
-          <ResponsiveContainer width='100%' height='100%'>
-            <h3 className='text-2xl dark:text-white'>TURN Throughput</h3>
-            <LineChart
-              width={500}
-              height={300}
-              data={dataSeries}
-              margin={{
-                top: 5,
-                right: 30,
-                left: 20,
-                bottom: 5,
-              }}
+      <div className='mt-20 w-full'>
+        <div className='flex flex-wrap items-center justify-between gap-4'>
+          <h3 className='text-2xl dark:text-white'>TURN Throughput</h3>
+          {throughputOptions.length > 1 && (
+            <select
+              className='rounded-lg border-gray-200 text-sm focus:border-ipblue-900 focus:ring-ipblue-900 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400'
+              value={effectiveThroughputIndex}
+              onChange={(ev) => setSelectedThroughputIndex(Number(ev.target.value))}
             >
-              <CartesianGrid strokeDasharray='3 3' />
-              <XAxis dataKey='name' type='number' interval='preserveStartEnd' tickFormatter={(value) => fixedDecimals(value / 1000, 1)} unit='s' />
-              <YAxis unit='Mb/s'/>
-              <Tooltip labelFormatter={(value) => fixedDecimals(value / 1000, 1)} formatter={(value) => `${fixedDecimals(value, 2)} Mb/s`}/>
-              <Legend verticalAlign='top' />
-              <Line type='linear' dataKey='udp' stroke='rgb(33,67,107)' dot={false} strokeWidth={3} />
-              <Line type='linear' dataKey='tcp' stroke='rgb(97,156,220)' dot={false} strokeWidth={3} />
-              <Line type='linear' dataKey='tls' stroke='rgb(14,30,47)' dot={false} strokeWidth={3} />
+              {throughputOptions.map(({ index, label }) => (
+                <option key={index} value={index}>{label}</option>
+              ))}
+            </select>
+          )}
+        </div>
+        <div className='mt-4 w-full h-96'>
+          {!!dataSeries.length && (
+            <ResponsiveContainer width='100%' height='100%'>
+              <LineChart
+                data={dataSeries}
+                margin={{
+                  top: 5,
+                  right: 30,
+                  left: 20,
+                  bottom: 5,
+                }}
+              >
+                <CartesianGrid strokeDasharray='3 3' />
+                <XAxis dataKey='name' type='number' interval='preserveStartEnd' tickFormatter={(value) => fixedDecimals(value / 1000, 1)} unit='s' />
+                <YAxis unit='Mb/s'/>
+                <Tooltip labelFormatter={(value) => fixedDecimals(value / 1000, 1)} formatter={(value) => `${fixedDecimals(value, 2)} Mb/s`}/>
+                <Legend verticalAlign='top' />
+                <Line type='linear' dataKey='udp' stroke='rgb(33,67,107)' dot={false} strokeWidth={3} />
+                <Line type='linear' dataKey='tcp' stroke='rgb(97,156,220)' dot={false} strokeWidth={3} />
+                <Line type='linear' dataKey='tls' stroke='rgb(14,30,47)' dot={false} strokeWidth={3} />
 
-              <Line type='linear' dataKey='instantUdp' stroke='rgb(33,67,107)' dot={false} strokeWidth={1} />
-              <Line type='linear' dataKey='instantTcp' stroke='rgb(97,156,220)' dot={false} strokeWidth={1} />
-              <Line type='linear' dataKey='instantTls' stroke='rgb(14,30,47)' dot={false} strokeWidth={1} />
+                <Line type='linear' dataKey='instantUdp' stroke='rgb(33,67,107)' dot={false} strokeWidth={1} />
+                <Line type='linear' dataKey='instantTcp' stroke='rgb(97,156,220)' dot={false} strokeWidth={1} />
+                <Line type='linear' dataKey='instantTls' stroke='rgb(14,30,47)' dot={false} strokeWidth={1} />
 
-            </LineChart>
-          </ResponsiveContainer>
-        )}
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </div>
       </div>
 
     </Layout>
