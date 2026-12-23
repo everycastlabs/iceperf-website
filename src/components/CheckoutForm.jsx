@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import PropTypes from 'prop-types'
 import { twMerge } from 'tailwind-merge';
@@ -10,11 +10,12 @@ import { ListGroup } from './ListGroup';
 import { ListGroupItem } from './ListGroupItem';
 import { useUserContext } from '../contexts/userContext';
 import { Typography } from './Typography';
+import { apiFetch } from '../util/api';
 
 export const CheckoutForm = ({ className = '' }) => {
   const [selectedPriceId, setSelectedPriceId] = useState();
 
-  const { isLoading, user, signIn, signUp } = useUserContext();
+  const { isLoading, user, signIn, signUp, getAccessToken } = useUserContext();
   const location = useLocation();
 
   // get a list of products and prices from Stripe
@@ -28,6 +29,21 @@ export const CheckoutForm = ({ className = '' }) => {
 
   const products = data?.productsList ?? [];
   const prices = data?.pricesList ?? [];
+
+  const checkout = useMutation({
+    mutationFn: async () => {
+      const resp = await apiFetch('/api/checkout/session', getAccessToken, {
+        method: 'POST',
+        body: JSON.stringify({ priceId: selectedPriceId }),
+      });
+      const { url, err } = await resp.json();
+      if (!url) {
+        throw new Error(err);
+      }
+      window.location.assign(url);
+    },
+    onError: (err) => console.error(err),
+  });
 
   return (
     <div className={twMerge('max-w-[85rem] px-4 sm:px-6 lg:px-8 mx-auto flex flex-col items-center', className)}>
@@ -64,19 +80,19 @@ export const CheckoutForm = ({ className = '' }) => {
         </ListGroup>
       )}
 
-      <form
-        action={`${import.meta.env.VITE_API_BASE_URI}/api/checkout/create-session/${selectedPriceId}/${user?.stripeCustomerId}`}
-        className='w-full md:w-52'
-      >
+      <div className='w-full md:w-52'>
         <Button
           className='w-full'
-          type='submit'
-          disabled={isLoading || !selectedPriceId || !user?.stripeCustomerId || user?.hasActiveSubscription}
+          onClick={() => checkout.mutate()}
+          disabled={isLoading || !selectedPriceId || !user?.stripeCustomerId || user?.hasActiveSubscription || checkout.isPending}
           highlight
         >
           Go To Checkout
         </Button>
-      </form>
+      </div>
+      {checkout.isError && (
+        <p className='mt-2 text-sm text-red-600'>Checkout could not be started. Please try again.</p>
+      )}
       {user?.hasActiveSubscription && (
         <p className='mt-2 text-sm text-gray-500 dark:text-neutral-500'>
           A subscription is already active for this user
