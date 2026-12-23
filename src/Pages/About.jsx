@@ -42,7 +42,7 @@ export function About() {
         />
         <Card
           title='Throughput'
-          content='Once the connection via a TURN server is established, the Offerer agent starts sending 1-MB packets to the Answerer through the data channel, as quickly as possible. The throughput is the calculated rate of packets received by the Answerer.'
+          content='Once the connection via a TURN server is established, the Offerer agent starts sending 1 KB messages to the Answerer through the data channel, as quickly as possible. The throughput of a test is the data the Answerer received divided by the time taken, in megabits (1,000,000 bits) per second. The results tables show the middle result (median) of the last 7 days.'
           icon={<ArrowUpDown className='flex-shrink-0 size-6 text-blue-600 dark:text-blue-400' />}
         />
         <Card
@@ -58,7 +58,7 @@ export function About() {
       </Blocks>
 
       <Typography style='small'>
-        NOTE: Tests are completed over a home broadband connection, hardwired from various nodes across Europe and North America. Tests are run every 60 minutes on each node. Average results shown on this website are 7-day averages, updated every 5 minutes. Throughput trends show the latest available measurement.
+        NOTE: Tests are completed over a home broadband connection, hardwired from various nodes across Europe and North America. Tests are run every 60 minutes on each node. Results shown on this website cover the last 7 days, updated every 5 minutes. Throughput trends show the latest available measurement.
       </Typography>
 
       <Typography style='h3'>ICEPerf talks</Typography>

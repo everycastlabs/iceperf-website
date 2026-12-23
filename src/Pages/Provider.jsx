@@ -163,7 +163,7 @@ function DataCard({ title = '', keyName = '', data = null, test = '', rawData = 
               >
                 <CartesianGrid strokeDasharray='3 3' />
                 <XAxis dataKey='name' type='category' hide={true} />
-                <YAxis unit={explanations[test].measure} />
+                <YAxis unit={explanations[test].measure} width={80} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={(value) => `${fixedDecimals(value, 1)}`}/>
                 {/* {test === 'avgApiResponseTime' ? (
                   <>
@@ -388,7 +388,7 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
 
       <div className='mt-20 w-full'>
         <div className='flex flex-wrap items-center justify-between gap-4'>
-          <h3 className='text-2xl dark:text-white'>TURN Throughput</h3>
+          <h3 className='text-2xl dark:text-white'>Throughput during a single test</h3>
           {throughputOptions.length > 1 && (
             <select
               className='rounded-lg border-gray-200 text-sm focus:border-ipblue-900 focus:ring-ipblue-900 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400'
@@ -415,16 +415,16 @@ export function Provider({ isOSSProject = false, isPrivate = false }) {
               >
                 <CartesianGrid strokeDasharray='3 3' />
                 <XAxis dataKey='name' type='number' interval='preserveStartEnd' tickFormatter={(value) => fixedDecimals(value / 1000, 1)} unit='s' />
-                <YAxis unit='Mb/s'/>
-                <Tooltip labelFormatter={(value) => fixedDecimals(value / 1000, 1)} formatter={(value) => `${fixedDecimals(value, 2)} Mb/s`}/>
+                <YAxis unit=' Mbit/s' width={90}/>
+                <Tooltip labelFormatter={(value) => fixedDecimals(value / 1000, 1)} formatter={(value) => `${fixedDecimals(value, 2)} Mbit/s`}/>
                 <Legend verticalAlign='top' />
-                <Line type='linear' dataKey='udp' stroke='rgb(33,67,107)' dot={false} strokeWidth={3} />
-                <Line type='linear' dataKey='tcp' stroke='rgb(97,156,220)' dot={false} strokeWidth={3} />
-                <Line type='linear' dataKey='tls' stroke='rgb(14,30,47)' dot={false} strokeWidth={3} />
+                <Line type='linear' dataKey='udp' stroke='rgb(33,67,107)' dot={false} connectNulls strokeWidth={3} />
+                <Line type='linear' dataKey='tcp' stroke='rgb(97,156,220)' dot={false} connectNulls strokeWidth={3} />
+                <Line type='linear' dataKey='tls' stroke='rgb(14,30,47)' dot={false} connectNulls strokeWidth={3} />
 
-                <Line type='linear' dataKey='instantUdp' stroke='rgb(33,67,107)' dot={false} strokeWidth={1} />
-                <Line type='linear' dataKey='instantTcp' stroke='rgb(97,156,220)' dot={false} strokeWidth={1} />
-                <Line type='linear' dataKey='instantTls' stroke='rgb(14,30,47)' dot={false} strokeWidth={1} />
+                <Line type='linear' dataKey='instantUdp' stroke='rgb(33,67,107)' dot={false} connectNulls strokeWidth={1} />
+                <Line type='linear' dataKey='instantTcp' stroke='rgb(97,156,220)' dot={false} connectNulls strokeWidth={1} />
+                <Line type='linear' dataKey='instantTls' stroke='rgb(14,30,47)' dot={false} connectNulls strokeWidth={1} />
 
               </LineChart>
             </ResponsiveContainer>

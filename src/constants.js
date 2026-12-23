@@ -524,10 +524,10 @@ export const explanations = {
     }
   },
   maxTurnThroughput: {
-    title: "Max TURN Throughput",
-    description: "The max amount of throughput through a TURN server",
+    title: "TURN Throughput",
+    description: "Typical rate through a TURN server, in megabits per second: the middle result of the last 7 days' tests, each averaged over the whole test",
     columns: ['udp', 'tcp', 'tls'],
-    measure: "Mb/s"
+    measure: "Mbit/s"
   },
   avgApiResponseTime: {
     title: "Average API Response Time",
