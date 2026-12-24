@@ -4,8 +4,15 @@ import { Button } from '../components/Button';
 import { Layout } from '../layout/Layout';
 import { Typography } from '../components/Typography';
 import { useUserContext } from '../contexts/userContext';
+import { isBetterAuth } from '../auth';
+import { SignInForm } from '../auth/SignInForm';
 
 export function Login() {
+  return isBetterAuth ? <SignInForm /> : <HostedLogin />;
+}
+
+// WorkOS has its own sign-in page.
+function HostedLogin() {
   const { isLoading, signIn } = useUserContext();
   const location = useLocation();
 

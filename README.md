@@ -18,3 +18,7 @@ yarn test:e2e
 ```
 
 They run on every pull request.
+
+## Sign-in
+
+Sign-in is WorkOS unless the build has `VITE_AUTH=better-auth`. Switch only once the API with Better Auth is deployed (iceperf-worker-fetch-data#15 and its follow-up). The sign-in page then marks whichever way this browser signed in last.

@@ -13,6 +13,9 @@ const API = {
   '/api/results/provider': load('results-provider'),
   '/api/provider/cloudflare': load('provider-cloudflare'),
   '/api/get-active-products': load('products'),
+  // Better Auth: nobody signed in, both social providers set up.
+  '/api/auth/get-session': null,
+  '/api/sign-in-methods': { social: ['google', 'github'] },
   // Not on the site yet (#35); with no results it shows nothing.
   '/api/turn-to-turn': {},
 };
