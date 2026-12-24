@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PropTypes } from 'prop-types';
 
 import { TableCard } from '../components/TableCard';
+import { TurnToTurn } from '../components/TurnToTurn';
 import { ListGroup } from '../components/ListGroup';
 import { ListGroupItem } from '../components/ListGroupItem';
 import { Typography } from '../components/Typography';
@@ -111,6 +112,8 @@ export function Results({ select = 'all' }) {
           />
         );
       })}
+
+      {(select === 'all' || select === 'provider') && <TurnToTurn />}
     </Layout>
   );
 }
