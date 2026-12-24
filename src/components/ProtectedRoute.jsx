@@ -1,7 +1,7 @@
 import { Navigate } from '@tanstack/react-router';
 import PropTypes from 'prop-types';
 
-import { useAuth } from '@workos-inc/authkit-react';
+import { useAuth } from '../auth';
 
 export const ProtectedRoute = ({ children }) => {
   const { isLoading, user } = useAuth();

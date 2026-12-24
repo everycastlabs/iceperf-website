@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
-import { AuthKitProvider } from '@workos-inc/authkit-react';
+import { AuthProvider } from './auth';
 import { UserContextProvider } from './contexts/userContext';
 
 import { routeTree } from './routeTree.gen';
@@ -19,16 +19,13 @@ const root = ReactDOM.createRoot(
 
 root.render(
   <React.StrictMode>
-    <AuthKitProvider
-      clientId={import.meta.env.VITE_WORKOS_CLIENT_ID}
-      devMode={true}
-    >
+    <AuthProvider>
       <QueryClientProvider client={queryClient}>
         <UserContextProvider>
           <RouterProvider router={router} />
         </UserContextProvider>
         {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
       </QueryClientProvider>
-    </AuthKitProvider>
+    </AuthProvider>
   </React.StrictMode>
 );

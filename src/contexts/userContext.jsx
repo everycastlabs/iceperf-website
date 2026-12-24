@@ -1,16 +1,15 @@
 import { createContext, useEffect, useContext } from 'react';
-import { useAuth } from '@workos-inc/authkit-react';
 import { useQuery } from '@tanstack/react-query';
 import PropTypes from 'prop-types';
-import { decodeJwt } from 'jose';
 
+import { useAuth } from '../auth';
 import entitlements from '../util/entitlements';
 import { apiFetch } from '../util/api';
 
 const UserContext = createContext(true);
 
 export const UserContextProvider = ({ children }) => {
-  const { isLoading, signIn, signUp, signOut, user, getAccessToken } = useAuth();
+  const { isLoading, signIn, signUp, signOut, user, getAccessToken, getEntitlements } = useAuth();
 
   // TODO get Stripe customer and sub in a single endpoint!
   const { data: customerData, error: customerError } = useQuery({
@@ -19,7 +18,7 @@ export const UserContextProvider = ({ children }) => {
       const accessToken = await getAccessToken();
 
       if (!accessToken) {
-        return { accessToken: null, stripeCustomerId: null, decodedToken: null, hasAccessToPrivateIce: false };
+        return { accessToken: null, stripeCustomerId: null, hasAccessToPrivateIce: false };
       }
 
       const customer = await fetch(`${import.meta.env.VITE_API_BASE_URI}/api/get-customer/${user.id}`, {
@@ -33,13 +32,12 @@ export const UserContextProvider = ({ children }) => {
         throw new Error(customerResp.err);
       }
 
-      const decodedToken = decodeJwt(accessToken);
-      const hasAccessToPrivateIce = decodedToken?.entitlements?.find((e) => e === entitlements.PRIVATE_TURN_CREDENTIALS);
+      const paidFor = await getEntitlements(accessToken);
+      const hasAccessToPrivateIce = paidFor.includes(entitlements.PRIVATE_TURN_CREDENTIALS);
 
       return {
         accessToken,
         stripeCustomerId: customerResp?.id,
-        decodedToken,
         hasAccessToPrivateIce,
       };
     },
@@ -76,7 +74,6 @@ export const UserContextProvider = ({ children }) => {
     activeSubscription,
     hasActiveSubscription: !!activeSubscription,
     accessToken: customerData?.accessToken,
-    decodedToken: customerData?.decodedToken,
     hasAccessToPrivateIce: customerData?.hasAccessToPrivateIce,
   } : undefined;
 

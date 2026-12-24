@@ -17,6 +17,8 @@ import PlusIcon from '../icons/Plus';
 import RubbishBinIcon from '../icons/RubbishBin';
 
 import { useUserContext } from '../contexts/userContext';
+import { isBetterAuth } from '../auth';
+import { Passkeys } from '../auth/Passkeys';
 import { apiFetch } from '../util/api';
 
 const defaultCredentialsInput = {
@@ -221,6 +223,7 @@ export function Settings() {
             />
           </ListGroupItem>
         )}
+        {isBetterAuth && <Passkeys />}
         <ListGroupItem className='py-6'>
           <Button
             className='mx-auto md:m-0 w-full sm:max-w-72 h-10 text-redBad'

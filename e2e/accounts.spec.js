@@ -52,3 +52,9 @@ test('a subscriber cannot check out again', async ({ page }) => {
   await page.getByRole('button', { name: 'Select' }).click();
   await expect(page.getByRole('button', { name: 'Go To Checkout' })).toBeDisabled();
 });
+
+test('someone who has paid for private testing can add credentials', async ({ page }) => {
+  await signIn(page, { entitlements: ['private-turn-credentials'] });
+  await page.goto('/results');
+  await expect(page.getByRole('link', { name: 'Add Credentials' })).toBeVisible();
+});
