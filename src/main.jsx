@@ -17,7 +17,7 @@ const root = ReactDOM.createRoot(
   document.getElementById('root')
 );
 
-root.render(
+const app = (
   <React.StrictMode>
     <AuthKitProvider
       clientId={import.meta.env.VITE_WORKOS_CLIENT_ID}
@@ -32,3 +32,5 @@ root.render(
     </AuthKitProvider>
   </React.StrictMode>
 );
+
+router.load().finally(() => root.render(app));
