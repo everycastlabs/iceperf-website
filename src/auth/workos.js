@@ -1,12 +1,11 @@
 import { AuthKitProvider, useAuth as useAuthKit } from '@workos-inc/authkit-react';
+import { createElement } from 'react';
 import PropTypes from 'prop-types';
 import { decodeJwt } from 'jose';
 
-export const AuthProvider = ({ children }) => (
-  <AuthKitProvider clientId={import.meta.env.VITE_WORKOS_CLIENT_ID} devMode={true}>
-    {children}
-  </AuthKitProvider>
-);
+// Plain .js: this file exports a hook too, which a component file should not.
+export const AuthProvider = ({ children }) =>
+  createElement(AuthKitProvider, { clientId: import.meta.env.VITE_WORKOS_CLIENT_ID, devMode: true }, children);
 
 AuthProvider.propTypes = {
   children: PropTypes.node,

@@ -13,9 +13,6 @@ const API = {
   '/api/results/provider': load('results-provider'),
   '/api/provider/cloudflare': load('provider-cloudflare'),
   '/api/get-active-products': load('products'),
-  // Better Auth: nobody signed in, both social providers set up.
-  '/api/auth/get-session': null,
-  '/api/sign-in-methods': { social: ['google', 'github'] },
   // Not on the site yet (#35); with no results it shows nothing.
   '/api/turn-to-turn': {},
 };
@@ -84,12 +81,12 @@ export const test = base.extend({
 
 // A signed-in session, as the sign-in library leaves it: a refresh token in the
 // browser, swapped for an access token when the page loads.
-export async function signIn(page, { subscription = null } = {}) {
+export async function signIn(page, { subscription = null, entitlements = [] } = {}) {
   const user = { object: 'user', id: 'user_test', email: 'tester@example.com', first_name: 'Test', last_name: 'User' };
   const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const accessToken = [
     part({ alg: 'none' }),
-    part({ sub: user.id, sid: 'session_test', exp: 4102444800, entitlements: [] }),
+    part({ sub: user.id, sid: 'session_test', exp: 4102444800, entitlements }),
     'unsigned',
   ].join('.');
 

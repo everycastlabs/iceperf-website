@@ -8,6 +8,23 @@ const options = (page) => page.getByRole('main').or(page.locator('#root'));
 const badge = (page) => page.getByText('Last used', { exact: true });
 const hint = (page) => page.getByText('You last signed in with');
 const signInButton = (page) => page.locator('form').getByRole('button', { name: /^Sign in/ });
+const api = (page, path, body) => page.route(`https://api.iceperf.com${path}`, (route) => respond(route, body));
+const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const TOKEN = `${part({ alg: 'none' })}.${part({ sub: 'u1', exp: 4102444800 })}.unsigned`;
+
+// Nobody signed in, and both social providers set up.
+test.beforeEach(async ({ page }) => {
+  await api(page, '/api/auth/get-session', null);
+  await api(page, '/api/sign-in-methods', { social: ['google', 'github'] });
+});
+
+async function signedIn(page, { entitlements = [] } = {}) {
+  await api(page, '/api/auth/get-session', { user: { id: 'u1', email: 'tester@example.com', name: 'Test User' }, session: { id: 's1' } });
+  await api(page, '/api/auth/token', { token: TOKEN });
+  await api(page, '/api/me/entitlements', { entitlements });
+  await api(page, '/api/get-customer/u1', { id: 'cus_test' });
+  await api(page, '/api/get-active-subscription/cus_test', { subscription: null });
+}
 
 test('a first visit suggests nothing', async ({ page }) => {
   await page.goto('/login');
@@ -55,29 +72,24 @@ test('has no hint when creating an account', async ({ page, context, baseURL }) 
   await expect(badge(page)).toHaveCount(0);
 });
 
-test('signing in by email never leaves the site', async ({ page }) => {
-  let sent;
-  await page.route('https://api.iceperf.com/api/auth/sign-in/email', (route) => {
-    if (route.request().method() === 'POST') sent = route.request().postDataJSON();
-    return respond(route, {});
+for (const elsewhere of ['https://elsewhere.example/', '//elsewhere.example', '/.//elsewhere.example', '/%2e//elsewhere.example']) {
+  test(`signing in never leaves the site for returnTo=${elsewhere}`, async ({ page }) => {
+    let sent;
+    await page.route('https://api.iceperf.com/api/auth/sign-in/email', (route) => {
+      if (route.request().method() === 'POST') sent = route.request().postDataJSON();
+      return respond(route, {});
+    });
+    await page.goto(`/login?returnTo=${encodeURIComponent(elsewhere)}`);
+    await page.locator('#hs-floating-input-email').fill('tester@example.com');
+    await page.locator('#hs-floating-input-password').fill('correct-horse-battery');
+    await signInButton(page).click();
+    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    expect(sent.email).toBe('tester@example.com');
   });
-  await page.goto('/login?returnTo=https://elsewhere.example/');
-  await page.locator('#hs-floating-input-email').fill('tester@example.com');
-  await page.locator('#hs-floating-input-password').fill('correct-horse-battery');
-  await signInButton(page).click();
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
-  expect(sent.email).toBe('tester@example.com');
-});
+}
 
 test('a signed-in visitor can check out with their token', async ({ page }) => {
-  const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const token = `${part({ alg: 'none' })}.${part({ sub: 'u1', exp: 4102444800 })}.unsigned`;
-  const api = (path, body) => page.route(`https://api.iceperf.com${path}`, (route) => respond(route, body));
-  await api('/api/auth/get-session', { user: { id: 'u1', email: 'tester@example.com', name: 'Test User' }, session: { id: 's1' } });
-  await api('/api/auth/token', { token });
-  await api('/api/me/entitlements', { entitlements: [] });
-  await api('/api/get-customer/u1', { id: 'cus_test' });
-  await api('/api/get-active-subscription/cus_test', { subscription: null });
+  await signedIn(page);
   let sent;
   await page.route('https://api.iceperf.com/api/checkout/session', (route) => {
     if (route.request().method() === 'POST') sent = route.request();
@@ -88,7 +100,13 @@ test('a signed-in visitor can check out with their token', async ({ page }) => {
   await page.getByRole('button', { name: 'Select' }).click();
   await page.getByRole('button', { name: 'Go To Checkout' }).click();
   await expect(page.getByText('Your payment was successful')).toBeVisible();
-  expect(sent.headers().authorization).toBe(`Bearer ${token}`);
+  expect(sent.headers().authorization).toBe(`Bearer ${TOKEN}`);
+});
+
+test('someone who has paid for private testing can add credentials', async ({ page }) => {
+  await signedIn(page, { entitlements: ['private-turn-credentials'] });
+  await page.goto('/results');
+  await expect(page.getByRole('link', { name: 'Add Credentials' })).toBeVisible();
 });
 
 test('your network asks you to log in', async ({ page }) => {
