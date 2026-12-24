@@ -14,7 +14,7 @@ const colours = {
   tls: 'rgb(14,30,47)',
 };
 
-export function TableCard({ title = '', description = '', field = '', columns = [], providerData = null, bestAndWorst = null }) {
+export function TableCard({ title = '', description = '', field = '', columns = [], providerData = null, bestAndWorst = null, measure = explanations[field]?.measure }) {
 
   if (!title || !field || !providerData) {
     return <></>;
@@ -33,7 +33,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
   const renderValue = (data, textColorClass) => (
     <>
       <span className={`text-sm ${textColorClass}`}>
-        {data?.value ? `${fixedDecimals(data.value, 1)}` : 'N/A'}
+        {data?.value || (data?.value === 0 && measure === '%') ? `${fixedDecimals(data.value, 1)}` : 'N/A'}
       </span>
       {!!data?.offsetFromBestPercent && (
         <span className={`flex items-center gap-x-1 ${textColorClass}`}>
@@ -57,7 +57,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
   const generateMobileValue = (key, data, provider) => (
     <div key={key} className='flex flex-col'>
       <span className='text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-neutral-500'>
-        {key === 'avgApiResponseTime' ? <span className='normal-case'>{explanations[field].measure}</span> : key.toUpperCase()}
+        {key === 'avgApiResponseTime' ? <span className='normal-case'>{measure}</span> : key.toUpperCase()}
       </span>
       {renderValue(data, getTextColorClass(key, provider))}
     </div>
@@ -67,7 +67,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
     return (
       <th key={i} scope='col' className='px-6 py-3 text-start whitespace-nowrap'>
         <span className='text-xs font-semibold uppercase tracking-wide text-gray-800 dark:text-neutral-200'>
-          {i} <span className='normal-case'>({explanations[field].measure})</span>
+          {i} <span className='normal-case'>({measure})</span>
         </span>
       </th>
     )
@@ -293,7 +293,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
           >
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="name" angle={-45} textAnchor='end' interval={0} tick={{ fontSize: 11 }} height={50} />
-            <YAxis width={80} tickFormatter={(i) => (`${i}${explanations[field].measure}`)}/>
+            <YAxis width={80} tickFormatter={(i) => (`${i}${measure}`)}/>
             <Tooltip />
             <Legend verticalAlign="top"/>
             {columns.includes('udp') && columns.map((i, index) => (
@@ -320,4 +320,5 @@ TableCard.propTypes = {
   columns: PropTypes.array,
   providerData: PropTypes.object,
   bestAndWorst: PropTypes.object,
+  measure: PropTypes.string,
 };
