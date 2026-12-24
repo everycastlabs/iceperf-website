@@ -20,9 +20,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      # The repository pins Yarn itself (.yarnrc.yml), run through Corepack.
-      - run: corepack enable
+          node-version-file: .nvmrc
+      # Node no longer ships Corepack. It provides the Yarn that package.json asks for.
+      - run: npm install --global corepack@latest && corepack enable
       - run: yarn install --immutable
       - run: yarn playwright install --with-deps chromium
       - run: yarn test:e2e
