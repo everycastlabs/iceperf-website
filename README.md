@@ -7,3 +7,14 @@ The website is live at [ICEPerf.com](https://iceperf.com), where you can find ou
 
 # ICEPerf Agent CLI APP
 To run your own tests and contribute to the project, head over to the [iceperf-agent repo](https://github.com/everycastlabs/iceperf-agent).
+
+## Browser tests
+
+Playwright tests in `e2e/` run against a production build served by `wrangler dev`. The API, analytics and sign-in are faked in the browser, so they need no credentials and touch nothing live. Node 22 or later is needed.
+
+```sh
+yarn playwright install chromium   # once
+yarn test:e2e
+```
+
+They run on every pull request.

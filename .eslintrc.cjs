@@ -11,6 +11,14 @@ module.exports = {
   parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
   settings: { react: { version: '18.2' } },
   plugins: ['react-refresh'],
+  overrides: [
+    // The browser tests run in Node; Playwright's `use` is not a React hook.
+    {
+      files: ['e2e/**', 'playwright.config.js'],
+      env: { node: true },
+      rules: { 'react-hooks/rules-of-hooks': 'off' },
+    },
+  ],
   rules: {
     'react/jsx-no-target-blank': 'off',
     'react-refresh/only-export-components': [
