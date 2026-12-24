@@ -80,7 +80,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
       if (!data) {
         return null;
       }
-      if (lcp === 'google' && !['avgStunTimeToConnectedState', 'avgStunCandidate'].includes(field)) {
+      if (lcp === 'google' && field !== 'avgStunCandidate') {
         return null;
       }
       return { provider, lcp, data };
@@ -92,7 +92,7 @@ export function TableCard({ title = '', description = '', field = '', columns = 
   const gridColsClass = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' }[columns.length] ?? 'grid-cols-3';
 
   const barChartData = Object.keys(providerData).map((providerName) => {
-    if (providerName === 'google' && !['avgStunTimeToConnectedState', 'avgStunCandidate'].includes(field)) {
+    if (providerName === 'google' && field !== 'avgStunCandidate') {
       return null
     }
 

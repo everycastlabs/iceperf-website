@@ -464,8 +464,8 @@ export const featureValueTranslations = {
 
 export const explanations = {
   avgStunCandidate: {
-    title: "Average STUN Candidate Latency",
-    description: "The average time to get a STUN candidate from the server",
+    title: "STUN Response Time",
+    description: "How long the STUN server takes to tell us our public address (the server reflexive candidate), on average",
     columns: ['udp'],
     measure: "ms",
     min: {
@@ -473,18 +473,6 @@ export const explanations = {
     },
     max: {
       field: 'maxStunCandidate'
-    }
-  },
-  avgStunTimeToConnectedState: {
-    title: "Average Time to Connected State (STUN)",
-    description: "The average time to a connected state",
-    columns: ['udp'],
-    measure: "ms",
-    min: {
-      field: 'minStunTimeToConnectedState'
-    },
-    max: {
-      field: 'maxStunTimeToConnectedState'
     }
   },
   avgTurnCandidate: {

@@ -47,7 +47,7 @@ export function About() {
         />
         <Card
           title='Time to Connected State'
-          content='How quickly can we get into a connected state. This does not include the time to get TURN credentials from their API currently.'
+          content='How quickly can we get into a connected state through a TURN server. This does not include the time to get TURN credentials from their API currently.'
           icon={<ArrowUpDown className='flex-shrink-0 size-6 text-blue-600 dark:text-blue-400' />}
         />
         <Card
