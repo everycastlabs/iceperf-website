@@ -13,6 +13,8 @@ const API = {
   '/api/results/provider': load('results-provider'),
   '/api/provider/cloudflare': load('provider-cloudflare'),
   '/api/get-active-products': load('products'),
+  // Not on the site yet (#35); with no results it shows nothing.
+  '/api/turn-to-turn': {},
 };
 
 // Just after the newest test run in the fixtures. The trend charts only show

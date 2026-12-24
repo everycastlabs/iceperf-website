@@ -44,7 +44,9 @@ test('a provider page shows figures, trends and a single test @phone', async ({ 
   await expect(page.getByRole('heading', { name: '4.2 ms' }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: '38.7 ms' }).first()).toBeVisible();
   // Trend lines drawn from the last 7 days.
-  await expect(page.locator('.recharts-line-curve').first()).toBeVisible();
+  const comparison = page.getByText('Average TURN Latency - protocol comparison');
+  await expect(comparison).toBeVisible();
+  await expect(comparison.locator('..').locator('.recharts-line-curve')).toHaveCount(3);
 
   await expect(page.getByRole('heading', { name: 'Throughput during a single test' })).toBeVisible();
   const runs = page.getByRole('combobox').getByRole('option');

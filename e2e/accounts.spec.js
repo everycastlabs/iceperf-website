@@ -32,7 +32,7 @@ test('checkout sends the chosen price and follows the link', async ({ page }) =>
   let sent;
   await page.route('https://api.iceperf.com/api/checkout/session', (route) => {
     if (route.request().method() === 'POST') sent = route.request();
-    return respond(route, { url: '/payment-status?from=test-checkout' });
+    return respond(route, { url: '/payment-status?success=true' });
   });
 
   await page.goto('/pricing');
@@ -40,7 +40,7 @@ test('checkout sends the chosen price and follows the link', async ({ page }) =>
   await page.getByRole('button', { name: 'Select' }).click();
   await page.getByRole('button', { name: 'Go To Checkout' }).click();
 
-  await expect(page).toHaveURL(/from=test-checkout/);
+  await expect(page.getByText('Your payment was successful')).toBeVisible();
   expect(sent.postDataJSON()).toEqual({ priceId: 'price_test_month' });
   expect(sent.headers().authorization).toMatch(/^Bearer /);
 });
